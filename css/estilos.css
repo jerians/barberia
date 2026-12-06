@@ -61,6 +61,7 @@ label {
 }
 
 input[type="text"],
+input[type="password"],
 input[type="number"],
 input[type="date"],
 select,
@@ -122,4 +123,17 @@ footer {
     color: white;
     text-align: center;
     padding: 10px;
+}
+
+/*boton eliminar*/
+.peligro {
+    background-color: #c62828;
+    padding: 4px 10px;
+    margin-top: 0;
+}
+
+/*login*/
+.login {
+    max-width: 350px;
+    margin: 60px auto;
 }
