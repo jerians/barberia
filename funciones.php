@@ -1,68 +1,106 @@
 <?php
-// datos y funciones que usan todas las paginas
+require_once "conexion.php";
 
-$barberos = array("Carlos Mora", "Andrés Solís", "Diego Vargas");
+// la agenda se maneja en bloques de 30 minutos
+$horas = array("08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
+               "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30",
+               "16:00", "16:30", "17:00", "17:30");
 
-// arreglo asociativo: servicio => precio
-$servicios = array(
-    "Corte clásico"    => 6000,
-    "Corte + barba"    => 9000,
-    "Arreglo de barba" => 4000,
-    "Corte infantil"   => 5000
-);
-
-$horas = array("08:00", "09:00", "10:00", "11:00", "12:00", "13:00",
-               "14:00", "15:00", "16:00", "17:00", "18:00");
-
-function fechaHoy()
+// la fecha de hoy se le pide a MySQL
+function fechaHoy($conexion)
 {
-    return date("Y-m-d");
+    $fila = lista($conexion, "SELECT CURDATE() AS hoy");
+    return $fila[0]["hoy"];
 }
 
-// strtotime("-3 days") = hace 3 dias
-function fechaHace($dias)
+// fechaHace($conexion, 6) = la fecha de hace 6 dias
+function fechaHace($conexion, $dias)
 {
-    return date("Y-m-d", strtotime("-" . $dias . " days"));
+    return date("Y-m-d", strtotime(fechaHoy($conexion) . " -" . $dias . " days"));
 }
 
-// datos de prueba en la sesion (mientras no hay base de datos)
-function cargarDatosDePrueba()
+// hora en que termina un servicio, ej: horaFin("10:00", 30) = "10:30"
+function horaFin($hora, $duracion)
 {
-    if (isset($_SESSION["citas"])) {
-        return;
+    return date("H:i", strtotime($hora) + $duracion * 60);
+}
+
+// si no hay usuario en la sesion, vuelve al login
+function revisarLogin()
+{
+    if (!isset($_SESSION["usuario"])) {
+        header("Location: login.php");
+        exit;
     }
+}
 
-    $_SESSION["clientes"] = array(
-        array("Nombre" => "José Ramírez",   "Telefono" => "8888-1234", "Registro" => fechaHace(40), "Preferencias" => "Degradado bajo."),
-        array("Nombre" => "Luis Fernández", "Telefono" => "8777-4567", "Registro" => fechaHace(25), "Preferencias" => "Siempre pide a Carlos."),
-        array("Nombre" => "Marco Jiménez",  "Telefono" => "8666-7890", "Registro" => fechaHace(10), "Preferencias" => "Piel sensible."),
-        array("Nombre" => "Daniel Castro",  "Telefono" => "8555-2468", "Registro" => fechaHace(3),  "Preferencias" => "")
-    );
+// pasa el resultado de un SELECT a un arreglo
+function lista($conexion, $sql)
+{
+    $resultado = $conexion->query($sql);
+    $filas = array();
+    while ($fila = $resultado->fetch_assoc()) {
+        array_push($filas, $fila);
+    }
+    return $filas;
+}
 
-    $_SESSION["productos"] = array(
-        array("Nombre" => "Cera para cabello",   "Categoria" => "Venta",       "Compra" => 2500, "Venta" => 4500, "Cantidad" => 12, "Minimo" => 5),
-        array("Nombre" => "Aceite para barba",   "Categoria" => "Venta",       "Compra" => 3000, "Venta" => 5500, "Cantidad" => 4,  "Minimo" => 5),
-        array("Nombre" => "Shampoo",             "Categoria" => "Venta",       "Compra" => 2000, "Venta" => 3800, "Cantidad" => 8,  "Minimo" => 3),
-        array("Nombre" => "Navajas desechables", "Categoria" => "Uso interno", "Compra" => 150,  "Venta" => 0,    "Cantidad" => 40, "Minimo" => 20),
-        array("Nombre" => "After shave",         "Categoria" => "Uso interno", "Compra" => 3500, "Venta" => 0,    "Cantidad" => 2,  "Minimo" => 2)
-    );
+// listas de cada tabla 
+function clientes($conexion)
+{
+    return lista($conexion, "SELECT id_cliente AS Id, nombre AS Nombre, telefono AS Telefono,
+                             fecha_registro AS Registro, preferencias AS Preferencias
+                             FROM clientes ORDER BY nombre");
+}
 
-    $_SESSION["citas"] = array(
-        array("Cliente" => "José Ramírez",   "Servicio" => "Corte clásico",    "Barbero" => "Carlos Mora",  "Fecha" => fechaHoy(),   "Hora" => "09:00", "Estado" => "Finalizada"),
-        array("Cliente" => "Luis Fernández", "Servicio" => "Corte + barba",    "Barbero" => "Carlos Mora",  "Fecha" => fechaHoy(),   "Hora" => "10:00", "Estado" => "Pendiente"),
-        array("Cliente" => "Marco Jiménez",  "Servicio" => "Arreglo de barba", "Barbero" => "Andrés Solís", "Fecha" => fechaHoy(),   "Hora" => "10:00", "Estado" => "Pendiente"),
-        array("Cliente" => "Daniel Castro",  "Servicio" => "Corte clásico",    "Barbero" => "Diego Vargas", "Fecha" => fechaHoy(),   "Hora" => "15:00", "Estado" => "Pendiente"),
-        array("Cliente" => "José Ramírez",   "Servicio" => "Corte + barba",    "Barbero" => "Andrés Solís", "Fecha" => fechaHace(7), "Hora" => "11:00", "Estado" => "Finalizada"),
-        array("Cliente" => "Luis Fernández", "Servicio" => "Corte clásico",    "Barbero" => "Carlos Mora",  "Fecha" => fechaHace(3), "Hora" => "16:00", "Estado" => "Finalizada")
-    );
+function barberos($conexion)
+{
+    return lista($conexion, "SELECT id_barbero AS Id, nombre AS Nombre FROM barberos ORDER BY nombre");
+}
 
-    $_SESSION["movimientos"] = array(
-        array("Fecha" => fechaHoy(),    "Tipo" => "Ingreso", "Descripcion" => "Cita: Corte clásico - José Ramírez",   "Monto" => 6000),
-        array("Fecha" => fechaHace(1),  "Tipo" => "Gasto",   "Descripcion" => "Recibo de luz",                        "Monto" => 18000),
-        array("Fecha" => fechaHace(3),  "Tipo" => "Ingreso", "Descripcion" => "Cita: Corte clásico - Luis Fernández", "Monto" => 6000),
-        array("Fecha" => fechaHace(7),  "Tipo" => "Ingreso", "Descripcion" => "Cita: Corte + barba - José Ramírez",   "Monto" => 9000),
-        array("Fecha" => fechaHace(12), "Tipo" => "Gasto",   "Descripcion" => "Compra de navajas",                    "Monto" => 6000)
-    );
+function servicios($conexion)
+{
+    return lista($conexion, "SELECT id_servicio AS Id, nombre AS Nombre, precio AS Precio, duracion AS Duracion FROM servicios");
+}
+
+function productos($conexion)
+{
+    return lista($conexion, "SELECT id_producto AS Id, nombre AS Nombre, categoria AS Categoria,
+                             precio_compra AS Compra, precio_venta AS Venta, cantidad AS Cantidad,
+                             stock_minimo AS Minimo
+                             FROM productos ORDER BY nombre");
+}
+
+function movimientos($conexion)
+{
+    return lista($conexion, "SELECT id_movimiento AS Id, fecha AS Fecha, tipo AS Tipo,
+                             descripcion AS Descripcion, monto AS Monto
+                             FROM movimientos ORDER BY fecha DESC, id_movimiento DESC");
+}
+
+// citas con el nombre del cliente, barbero y servicio
+function citas($conexion)
+{
+    $citas = lista($conexion, "SELECT id_cita AS Id, id_cliente, id_barbero, id_servicio,
+                               fecha AS Fecha, hora AS Hora, estado AS Estado
+                               FROM citas ORDER BY fecha, hora");
+    $clientes  = clientes($conexion);
+    $barberos  = barberos($conexion);
+    $servicios = servicios($conexion);
+
+    // a cada cita se le agregan los nombres buscando por su id
+    for ($i = 0; $i < count($citas); $i++) {
+        $cliente  = buscar($clientes, $citas[$i]["id_cliente"]);
+        $barbero  = buscar($barberos, $citas[$i]["id_barbero"]);
+        $servicio = buscar($servicios, $citas[$i]["id_servicio"]);
+
+        $citas[$i]["Cliente"]  = $cliente["Nombre"];
+        $citas[$i]["Barbero"]  = $barbero["Nombre"];
+        $citas[$i]["Servicio"] = $servicio["Nombre"];
+        $citas[$i]["Precio"]   = $servicio["Precio"];
+        $citas[$i]["Duracion"] = $servicio["Duracion"];
+    }
+    return $citas;
 }
 
 // guarda un mensaje para la siguiente pagina ("exito" o "error")
@@ -87,40 +125,77 @@ function colones($monto)
     return "₡" . $monto;
 }
 
-// devuelve la posicion del producto o -1 si no existe
-function buscarProducto($nombre)
+// busca una fila por su Id dentro de una lista, o null si no existe
+function buscar($lista, $id)
 {
-    for ($i = 0; $i < count($_SESSION["productos"]); $i++) {
-        if ($_SESSION["productos"][$i]["Nombre"] == $nombre) {
-            return $i;
+    for ($i = 0; $i < count($lista); $i++) {
+        if ($lista[$i]["Id"] == $id) {
+            return $lista[$i];
         }
     }
-    return -1;
+    return null;
 }
 
-// revisa que el barbero no tenga otra cita a esa hora
-// $posicionEditada = -1 si la cita es nueva
-function barberoLibre($barbero, $fecha, $hora, $posicionEditada)
+// formulario pequeno con el boton Eliminar 
+function botonEliminar($accion, $id)
 {
-    for ($i = 0; $i < count($_SESSION["citas"]); $i++) {
-        $cita = $_SESSION["citas"][$i];
-        if ($i != $posicionEditada && $cita["Estado"] != "Cancelada"
-            && $cita["Barbero"] == $barbero && $cita["Fecha"] == $fecha && $cita["Hora"] == $hora) {
-            return false;
+    return "<form method='post' action='procesar.php' class='en-linea'
+                  onsubmit=\"return confirm('¿Desea eliminar este registro?')\">
+                <input type='hidden' name='accion' value='$accion'>
+                <input type='hidden' name='id' value='$id'>
+                <button type='submit' class='peligro'>Eliminar</button>
+            </form>";
+}
+
+// revisa que la nueva cita no choque con otra del mismo barbero
+// cada cita ocupa desde su hora hasta su hora + la duracion del servicio
+// $idEditada = -1 si la cita es nueva
+function barberoLibre($conexion, $barbero, $servicio, $fecha, $hora, $idEditada)
+{
+    $nuevo  = buscar(servicios($conexion), $servicio);
+    $inicio = strtotime($hora);
+    $fin    = $inicio + $nuevo["Duracion"] * 60;
+
+    $citas = citas($conexion);
+    for ($i = 0; $i < count($citas); $i++) {
+        $otra = $citas[$i];
+        if ($otra["id_barbero"] == $barbero && $otra["Fecha"] == $fecha
+            && $otra["Estado"] != "Cancelada" && $otra["Id"] != $idEditada) {
+
+            $inicio2 = strtotime($otra["Hora"]);
+            $fin2    = $inicio2 + $otra["Duracion"] * 60;
+
+            // dos horarios chocan si uno empieza antes de que el otro termine
+            if ($inicio < $fin2 && $inicio2 < $fin) {
+                return false;
+            }
         }
     }
     return true;
 }
 
-// llena las opciones de un select
+// opciones de un select con una lista de textos (horas, categorias)
 function opciones($lista, $elegida)
 {
     for ($i = 0; $i < count($lista); $i++) {
-        $texto = htmlspecialchars($lista[$i]);
         if ($lista[$i] == $elegida) {
-            echo "<option selected>$texto</option>";
+            echo "<option value='$lista[$i]' selected>$lista[$i]</option>";
         } else {
-            echo "<option>$texto</option>";
+            echo "<option value='$lista[$i]'>$lista[$i]</option>";
+        }
+    }
+}
+
+// opciones de un select con filas que tienen Id y Nombre (clientes, barberos, productos)
+function opcionesId($lista, $elegida)
+{
+    for ($i = 0; $i < count($lista); $i++) {
+        $id     = $lista[$i]["Id"];
+        $nombre = htmlspecialchars($lista[$i]["Nombre"]);
+        if ($id == $elegida) {
+            echo "<option value='$id' selected>$nombre</option>";
+        } else {
+            echo "<option value='$id'>$nombre</option>";
         }
     }
 }
