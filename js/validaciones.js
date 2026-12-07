@@ -20,6 +20,36 @@ function validarCita() {
     return true;
 }
 
+// disponibilidad del barbero sin recargar la pagina (fetch a disponibilidad.php)
+function revisarDisponibilidad() {
+    let servicio = document.getElementById("servicio").value;
+    let barbero = document.getElementById("barbero").value;
+    let fecha = document.getElementById("fecha").value;
+    let hora = document.getElementById("hora").value;
+    let id = document.getElementById("id_cita").value;
+    let aviso = document.getElementById("disponibilidad");
+
+    // solo se consulta cuando ya estan los 4 datos
+    if (servicio == "" || barbero == "" || fecha == "" || hora == "") {
+        aviso.textContent = "";
+        return;
+    }
+
+    fetch("disponibilidad.php?servicio=" + servicio + "&barbero=" + barbero + "&fecha=" + fecha + "&hora=" + hora + "&id=" + id)
+        .then(response => response.json())
+        .then(data => {
+            aviso.textContent = data.mensaje;
+            if (data.libre) {
+                aviso.className = "exito";
+            } else {
+                aviso.className = "error";
+            }
+        })
+        .catch(error => {
+            aviso.textContent = "";
+        });
+}
+
 // clientes (clientes.php)
 function validarCliente() {
     let nombre = document.getElementById("nombre").value.trim();
@@ -33,6 +63,18 @@ function validarCliente() {
     let soloNumeros = telefono.replace("-", "");
     if (soloNumeros.length != 8 || isNaN(soloNumeros)) {
         mostrarError("error_cliente", "El teléfono debe tener 8 dígitos. Ejemplo: 8888-8888.");
+        return false;
+    }
+
+    return true;
+}
+
+// barberos (barberos.php)
+function validarBarbero() {
+    let nombre = document.getElementById("nombre").value.trim();
+
+    if (nombre.length < 3) {
+        mostrarError("error_barbero", "El nombre debe tener al menos 3 letras.");
         return false;
     }
 
