@@ -1,15 +1,18 @@
 <?php
-// inventario
-
 session_start();
 require_once "funciones.php";
-cargarDatosDePrueba();
+revisarLogin();
 
-$productos = $_SESSION["productos"];
+$productos = productos($conexion);
 
-$nombres = array();
-for ($i = 0; $i < count($productos); $i++) {
-    array_push($nombres, $productos[$i]["Nombre"]);
+// modo editar: inventario.php?editar=2 (-1 = producto nuevo)
+$editado = null;
+if (isset($_GET["editar"])) {
+    $editado = buscar($productos, $_GET["editar"]);
+}
+if ($editado == null) {
+    $editado = array("Id" => -1, "Nombre" => "", "Categoria" => "", "Compra" => "",
+                     "Venta" => "", "Cantidad" => "", "Minimo" => "");
 }
 
 require "encabezado.php";
@@ -19,7 +22,7 @@ require "encabezado.php";
 <section>
     <h2>Productos</h2>
     <table>
-        <tr><th>Producto</th><th>Categoría</th><th>Compra</th><th>Venta</th><th>Cantidad</th><th>Mínimo</th><th>Estado</th></tr>
+        <tr><th>Producto</th><th>Categoría</th><th>Compra</th><th>Venta</th><th>Cantidad</th><th>Mínimo</th><th>Estado</th><th></th></tr>
         <?php
         for ($i = 0; $i < count($productos); $i++) {
             echo "<tr>";
@@ -35,6 +38,8 @@ require "encabezado.php";
             } else {
                 echo "<td>Disponible</td>";
             }
+            $id = $productos[$i]["Id"];
+            echo "<td><a href='inventario.php?editar=$id'>Editar</a> " . botonEliminar("eliminar_producto", $id) . "</td>";
             echo "</tr>";
         }
         ?>
@@ -43,34 +48,35 @@ require "encabezado.php";
 
 <!-- nuevo producto -->
 <section>
-    <h2>Nuevo producto</h2>
+    <h2><?php if ($editado["Id"] == -1) { echo "Nuevo producto"; } else { echo "Editar producto"; } ?></h2>
     <form method="post" action="procesar.php" onsubmit="return validarProducto()">
-        <input type="hidden" name="accion" value="agregar_producto">
+        <input type="hidden" name="accion" value="guardar_producto">
+        <input type="hidden" name="id" value="<?php echo $editado["Id"]; ?>">
 
         <label for="nombre">Nombre</label>
-        <input type="text" id="nombre" name="nombre">
+        <input type="text" id="nombre" name="nombre" value="<?php echo htmlspecialchars($editado["Nombre"]); ?>">
 
         <label for="categoria">Categoría</label>
         <select id="categoria" name="categoria">
             <option value="">Seleccione</option>
-            <option value="Venta">Venta</option>
-            <option value="Uso interno">Uso interno</option>
+            <?php opciones(array("Venta", "Uso interno"), $editado["Categoria"]); ?>
         </select>
 
         <label for="compra">Precio de compra</label>
-        <input type="number" id="compra" name="compra" min="0">
+        <input type="number" id="compra" name="compra" min="0" value="<?php echo $editado["Compra"]; ?>">
 
         <label for="venta">Precio de venta (0 si es de uso interno)</label>
-        <input type="number" id="venta" name="venta" min="0">
+        <input type="number" id="venta" name="venta" min="0" value="<?php echo $editado["Venta"]; ?>">
 
         <label for="cantidad">Cantidad</label>
-        <input type="number" id="cantidad" name="cantidad" min="0">
+        <input type="number" id="cantidad" name="cantidad" min="0" value="<?php echo $editado["Cantidad"]; ?>">
 
         <label for="minimo">Stock mínimo</label>
-        <input type="number" id="minimo" name="minimo" min="0">
+        <input type="number" id="minimo" name="minimo" min="0" value="<?php echo $editado["Minimo"]; ?>">
 
         <p id="error_producto" class="error"></p>
-        <button type="submit">Registrar producto</button>
+        <button type="submit">Guardar producto</button>
+        <?php if ($editado["Id"] != -1) { echo "<a href='inventario.php'>Cancelar edición</a>"; } ?>
     </form>
 </section>
 
@@ -83,7 +89,7 @@ require "encabezado.php";
         <label for="producto_mov">Producto</label>
         <select id="producto_mov" name="producto">
             <option value="">Seleccione</option>
-            <?php opciones($nombres, ""); ?>
+            <?php opcionesId($productos, ""); ?>
         </select>
 
         <p>

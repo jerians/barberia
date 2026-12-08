@@ -1,11 +1,11 @@
 <?php
 // caja y reportes
-
 session_start();
 require_once "funciones.php";
-cargarDatosDePrueba();
+revisarLogin();
 
-$movimientos = $_SESSION["movimientos"];
+$hoy = fechaHoy($conexion);
+$movimientos = movimientos($conexion);
 
 // periodo del reporte (por defecto hoy)
 $periodo = "dia";
@@ -15,11 +15,11 @@ if (isset($_GET["periodo"])) {
 
 // $desde = primera fecha que entra en el reporte
 if ($periodo == "semana") {
-    $desde = fechaHace(6);    // hoy y los 6 dias anteriores
+    $desde = fechaHace($conexion, 6);// hoy y los 6 dias anteriores
 } elseif ($periodo == "mes") {
-    $desde = substr(fechaHoy(), 0, 7) . "-01";    // dia 1 del mes
+    $desde = substr($hoy, 0, 7) . "-01";// dia 1 del mes
 } else {
-    $desde = fechaHoy();
+    $desde = $hoy;
 }
 
 // las fechas "AAAA-MM-DD" se pueden comparar como texto
@@ -58,7 +58,7 @@ require "encabezado.php";
     </ul>
 
     <table>
-        <tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Monto</th></tr>
+        <tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Monto</th><th></th></tr>
         <?php
         for ($i = 0; $i < count($movimientos); $i++) {
             if ($movimientos[$i]["Fecha"] >= $desde) {
@@ -67,6 +67,7 @@ require "encabezado.php";
                 echo "<td>" . $movimientos[$i]["Tipo"] . "</td>";
                 echo "<td>" . htmlspecialchars($movimientos[$i]["Descripcion"]) . "</td>";
                 echo "<td>" . colones($movimientos[$i]["Monto"]) . "</td>";
+                echo "<td>" . botonEliminar("eliminar_movimiento", $movimientos[$i]["Id"]) . "</td>";
                 echo "</tr>";
             }
         }
@@ -94,11 +95,10 @@ require "encabezado.php";
         <input type="number" id="monto" name="monto" min="1">
 
         <label for="fecha">Fecha</label>
-        <input type="date" id="fecha" name="fecha" value="<?php echo fechaHoy(); ?>">
+        <input type="date" id="fecha" name="fecha" value="<?php echo $hoy; ?>">
 
         <p id="error_movimiento" class="error"></p>
         <button type="submit">Registrar</button>
     </form>
 </section>
-
 <?php require "pie.php"; ?>

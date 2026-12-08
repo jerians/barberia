@@ -3,31 +3,42 @@
 
 session_start();
 require_once "funciones.php";
-cargarDatosDePrueba();
+revisarLogin();
 
-$clientes = $_SESSION["clientes"];
-$citas    = $_SESSION["citas"];
+$clientes = clientes($conexion);
+$citas    = citas($conexion);
+
+// modo editar: clientes.php?editar=2 (-1 = cliente nuevo)
+$editado = null;
+if (isset($_GET["editar"])) {
+    $editado = buscar($clientes, $_GET["editar"]);
+}
+if ($editado == null) {
+    $editado = array("Id" => -1, "Nombre" => "", "Telefono" => "", "Preferencias" => "");
+}
 
 require "encabezado.php";
 ?>
 
 <!-- formulario -->
 <section>
-    <h2>Nuevo cliente</h2>
+    <h2><?php if ($editado["Id"] == -1) { echo "Nuevo cliente"; } else { echo "Editar cliente"; } ?></h2>
     <form method="post" action="procesar.php" onsubmit="return validarCliente()">
-        <input type="hidden" name="accion" value="agregar_cliente">
+        <input type="hidden" name="accion" value="guardar_cliente">
+        <input type="hidden" name="id" value="<?php echo $editado["Id"]; ?>">
 
         <label for="nombre">Nombre completo</label>
-        <input type="text" id="nombre" name="nombre">
+        <input type="text" id="nombre" name="nombre" value="<?php echo htmlspecialchars($editado["Nombre"]); ?>">
 
         <label for="telefono">Teléfono (8888-8888)</label>
-        <input type="text" id="telefono" name="telefono">
+        <input type="text" id="telefono" name="telefono" value="<?php echo htmlspecialchars($editado["Telefono"]); ?>">
 
         <label for="preferencias">Preferencias</label>
-        <textarea id="preferencias" name="preferencias" rows="3"></textarea>
+        <textarea id="preferencias" name="preferencias" rows="3"><?php echo htmlspecialchars($editado["Preferencias"]); ?></textarea>
 
         <p id="error_cliente" class="error"></p>
-        <button type="submit">Registrar cliente</button>
+        <button type="submit">Guardar cliente</button>
+        <?php if ($editado["Id"] != -1) { echo "<a href='clientes.php'>Cancelar edición</a>"; } ?>
     </form>
 </section>
 
@@ -42,7 +53,9 @@ require "encabezado.php";
             echo "<td>" . htmlspecialchars($clientes[$i]["Nombre"]) . "</td>";
             echo "<td>" . htmlspecialchars($clientes[$i]["Telefono"]) . "</td>";
             echo "<td>" . $clientes[$i]["Registro"] . "</td>";
-            echo "<td><a href='clientes.php?ver=$i'>Ver ficha</a></td>";
+            $id = $clientes[$i]["Id"];
+            echo "<td><a href='clientes.php?ver=$id'>Ver ficha</a> | <a href='clientes.php?editar=$id'>Editar</a> "
+                . botonEliminar("eliminar_cliente", $id) . "</td>";
             echo "</tr>";
         }
         ?>
@@ -52,8 +65,8 @@ require "encabezado.php";
 <!-- ficha e historial -->
 <?php
 // solo se muestra si viene clientes.php?ver=numero
-if (isset($_GET["ver"]) && isset($clientes[$_GET["ver"]])) {
-    $cliente = $clientes[$_GET["ver"]];
+if (isset($_GET["ver"]) && buscar($clientes, $_GET["ver"]) != null) {
+    $cliente = buscar($clientes, $_GET["ver"]);
 
     echo "<section>";
     echo "<h2>Ficha de " . htmlspecialchars($cliente["Nombre"]) . "</h2>";
@@ -66,7 +79,7 @@ if (isset($_GET["ver"]) && isset($clientes[$_GET["ver"]])) {
     $visitas = 0;
     $total = 0;
     for ($i = 0; $i < count($citas); $i++) {
-        if ($citas[$i]["Cliente"] == $cliente["Nombre"]) {
+        if ($citas[$i]["id_cliente"] == $cliente["Id"]) {
             echo "<tr>";
             echo "<td>" . $citas[$i]["Fecha"] . "</td>";
             echo "<td>" . $citas[$i]["Servicio"] . "</td>";
@@ -77,7 +90,7 @@ if (isset($_GET["ver"]) && isset($clientes[$_GET["ver"]])) {
             // solo las finalizadas se pagaron
             if ($citas[$i]["Estado"] == "Finalizada") {
                 $visitas++;
-                $total = $total + $servicios[$citas[$i]["Servicio"]];
+                $total = $total + $citas[$i]["Precio"];
             }
         }
     }

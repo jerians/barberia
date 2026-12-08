@@ -1,18 +1,18 @@
 <?php
-// inicio: resumen del dia
-
 session_start();
 require_once "funciones.php";
-cargarDatosDePrueba();
+revisarLogin();
 
-$citas       = $_SESSION["citas"];
-$productos   = $_SESSION["productos"];
-$movimientos = $_SESSION["movimientos"];
+$hoy = fechaHoy($conexion);
+
+$citas       = citas($conexion);
+$productos   = productos($conexion);
+$movimientos = movimientos($conexion);
 
 // citas pendientes de hoy
 $pendientes = 0;
 for ($i = 0; $i < count($citas); $i++) {
-    if ($citas[$i]["Fecha"] == fechaHoy() && $citas[$i]["Estado"] == "Pendiente") {
+    if ($citas[$i]["Fecha"] == $hoy && $citas[$i]["Estado"] == "Pendiente") {
         $pendientes++;
     }
 }
@@ -21,7 +21,7 @@ for ($i = 0; $i < count($citas); $i++) {
 $ingresosHoy = 0;
 $gastosHoy = 0;
 for ($i = 0; $i < count($movimientos); $i++) {
-    if ($movimientos[$i]["Fecha"] == fechaHoy()) {
+    if ($movimientos[$i]["Fecha"] == $hoy) {
         if ($movimientos[$i]["Tipo"] == "Ingreso") {
             $ingresosHoy = $ingresosHoy + $movimientos[$i]["Monto"];
         } else {
@@ -34,10 +34,10 @@ require "encabezado.php";
 ?>
 
 <section>
-    <h2>Resumen de hoy (<?php echo fechaHoy(); ?>)</h2>
+    <h2>Resumen de hoy (<?php echo $hoy; ?>)</h2>
     <ul>
         <li>Citas pendientes: <strong><?php echo $pendientes; ?></strong></li>
-        <li>Clientes registrados: <strong><?php echo count($_SESSION["clientes"]); ?></strong></li>
+        <li>Clientes registrados: <strong><?php echo count(clientes($conexion)); ?></strong></li>
         <li>Ingresos de hoy: <strong><?php echo colones($ingresosHoy); ?></strong></li>
         <li>Gastos de hoy: <strong><?php echo colones($gastosHoy); ?></strong></li>
     </ul>
@@ -49,7 +49,7 @@ require "encabezado.php";
         <tr><th>Hora</th><th>Cliente</th><th>Servicio</th><th>Barbero</th><th>Estado</th></tr>
         <?php
         for ($i = 0; $i < count($citas); $i++) {
-            if ($citas[$i]["Fecha"] == fechaHoy()) {
+            if ($citas[$i]["Fecha"] == $hoy) {
                 echo "<tr>";
                 echo "<td>" . $citas[$i]["Hora"] . "</td>";
                 echo "<td>" . htmlspecialchars($citas[$i]["Cliente"]) . "</td>";
